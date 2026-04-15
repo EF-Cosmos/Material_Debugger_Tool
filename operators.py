@@ -91,8 +91,6 @@ class NODE_OT_connect_to_aov(bpy.types.Operator):
         # 创建连接
         tree.links.new(target_socket, aov_node.inputs[0])
 
-        # self.report({"INFO"}, f"已连接: {active_node.name} -> [{target_socket.name}]")
-
         return {"FINISHED"}
 
     def get_or_create_aov_node(self, tree):
@@ -175,11 +173,8 @@ class NODE_OT_connect_to_aov(bpy.types.Operator):
     def setup_compositor(self, context):
         scene = context.scene
 
-        # 1. 确保启用合成节点
-        if not scene.use_nodes:
-            scene.use_nodes = True
-
-        tree = scene.node_tree
+        # 1. 确保合成器节点树存在
+        tree = ensure_compositor_tree(scene)
 
         rl_node = None  # 渲染层节点
         view_node = None  # 预览器节点
@@ -201,10 +196,25 @@ class NODE_OT_connect_to_aov(bpy.types.Operator):
             rl_node = tree.nodes.new(type="CompositorNodeRLayers")
             rl_node.location = (-100, 0)
 
+        old_loc = (400, 0)
+        if view_node and bpy.app.version >= (5, 0, 0):
+            # Blender 5.0+ 删除旧 Viewer 并重建，确保自动激活
+            old_loc = (view_node.location.x, view_node.location.y)
+            tree.nodes.remove(view_node)
+            view_node = None
+
         if not view_node:
             # 如果没有预览器节点，创建一个
             view_node = tree.nodes.new("CompositorNodeViewer")
-            view_node.location = (400, 0)
+            view_node.location = old_loc
+
+        # Blender 5.0+ 显式激活 Viewer 节点
+        if bpy.app.version >= (5, 0, 0):
+            try:
+                with bpy.context.temp_override(node=view_node):
+                    bpy.ops.node.activate_viewer()
+            except Exception:
+                pass
         if not tool_node:
             # 创建工具节点组
             tool_node = tree.nodes.new(type="CompositorNodeGroup")

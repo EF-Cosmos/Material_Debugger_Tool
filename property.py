@@ -16,7 +16,7 @@ class MatDebugToolProperties(bpy.types.PropertyGroup):
     open_debug: BoolProperty(name=translations("Open Debug"), default=False, update=open_debug_update)
     use_compositor: StringProperty(name="Viewport Composite State", default="DISABLED")
     compositor_use_nodes: BoolProperty(name="Compositor Use Nodes", default=False)
-    view_node_link_socket: StringProperty(name="View Node Link Socket", default="")
+    view_node_link_socket: StringProperty(name="View Node Link Socket", default='{"image":"","image_from_socket":"","alpha":"","alpha_from_socket":""}')
 
     node_properties: PointerProperty(type=MatDebugToolNodeProperties)
 

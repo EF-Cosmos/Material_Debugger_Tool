@@ -44,10 +44,10 @@ class NODE_PT_material_debugger_tool(bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
-        if context.scene.render.engine != "BLENDER_EEVEE_NEXT":
+        if context.scene.render.engine not in get_supported_engines():
             col = layout.column(align=True)
             col.alert = True
-            col.label(text="Only supported in EEVEE NEXT", icon="ERROR")
+            col.label(text=translations("Only supported in EEVEE or Cycles"), icon="ERROR")
             return
 
         addon_props = context.scene.mat_debug_tool_properties
@@ -57,6 +57,8 @@ class NODE_PT_material_debugger_tool(bpy.types.Panel):
         row = box.row(align=True)
         row.label(text=translations("Shift + Alt + LMB on node to preview"), icon="INFO")
         row.operator("wm.open_github_page", text="", icon="URL")
+        if context.scene.render.engine == "CYCLES":
+            col.label(text=translations("Cycles mode: feedback may be slower, viewport must be in Rendered mode"), icon="INFO")
         # col1 = col.row(align=True)
         # col1.alert = True
         # active_node = context.active_node

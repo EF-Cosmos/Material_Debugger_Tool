@@ -14,6 +14,36 @@ _last_dimensions = (0, 0)  # 上一次的宽高比
 _draw_handler = None
 
 
+def get_supported_engines():
+    """根据 Blender 版本返回支持的渲染引擎标识符集合"""
+    if bpy.app.version >= (5, 0, 0):
+        return {"BLENDER_EEVEE", "CYCLES"}
+    else:
+        return {"BLENDER_EEVEE_NEXT", "CYCLES"}
+
+
+def get_compositor_tree(scene):
+    """版本兼容的合成器节点树访问（只读）"""
+    if bpy.app.version >= (5, 0, 0):
+        return scene.compositing_node_group
+    else:
+        return scene.node_tree if scene.use_nodes else None
+
+
+def ensure_compositor_tree(scene):
+    """确保合成器节点树存在并返回，版本兼容"""
+    if bpy.app.version >= (5, 0, 0):
+        tree = scene.compositing_node_group
+        if tree is None:
+            tree = bpy.data.node_groups.new("Compositing", "CompositorNodeTree")
+            scene.compositing_node_group = tree
+        return tree
+    else:
+        if not scene.use_nodes:
+            scene.use_nodes = True
+        return scene.node_tree
+
+
 def import_node_group():
     """从插件目录导入节点组并设为保护"""
 
@@ -40,6 +70,13 @@ def import_node_group():
         new_group = bpy.data.node_groups.get(NODE_GROUP_NAME)
         if new_group:
             new_group.use_fake_user = True
+            # Blender 5.0 验证：检测未定义节点
+            if bpy.app.version >= (5, 0, 0):
+                undefined_nodes = [n.name for n in new_group.nodes
+                                   if n.bl_idname == "NodeUndefined"]
+                if undefined_nodes:
+                    print(f"警告: 节点组 '{NODE_GROUP_NAME}' 包含 {len(undefined_nodes)} 个未定义节点: {undefined_nodes}")
+                    print("请使用 Blender 5.0 打开 assets/assets.blend 并手动修复这些节点")
             print(f"成功导入并保护节点组: {NODE_GROUP_NAME}")
 
     except Exception as e:
@@ -57,13 +94,13 @@ def save_settings(context):
         if space.type == "VIEW_3D":
             props.use_compositor = space.shading.use_compositor
             break
-        break
     # 保存合成器节点树使用状态
-    props.compositor_use_nodes = context.scene.use_nodes
+    cmp_tree = get_compositor_tree(context.scene)
+    props.compositor_use_nodes = cmp_tree is not None
     # 保存预览节点链接状态
     view_node_state = {}
-    if props.use_compositor and context.scene.node_tree:
-        tree = context.scene.node_tree
+    if props.use_compositor and cmp_tree:
+        tree = cmp_tree
         view_node = None
         for node in tree.nodes:
             if node.type == "VIEWER":
@@ -89,25 +126,29 @@ def recovery_settings(context):
                 if space.type == "VIEW_3D":
                     space.shading.use_compositor = props.use_compositor
                     break
-                break
     # 恢复合成器节点树使用状态
-    context.scene.use_nodes = props.compositor_use_nodes
+    if props.compositor_use_nodes:
+        ensure_compositor_tree(context.scene)
+    elif not props.compositor_use_nodes:
+        if bpy.app.version < (5, 0, 0):
+            context.scene.use_nodes = False
     # 恢复预览节点链接状态
     view_node_state = json.loads(props.view_node_link_socket)
-    if context.scene.use_nodes:
-        tree = context.scene.node_tree
+    cmp_tree = get_compositor_tree(context.scene)
+    if cmp_tree:
+        tree = cmp_tree
         view_node = None
         for node in tree.nodes:
             if node.type == "VIEWER":
                 view_node = node
                 break
         if view_node:
-            if view_node_state["image"]:
+            if view_node_state.get("image"):
                 for node in tree.nodes:
                     if node.name == view_node_state["image"]:
                         tree.links.new(view_node.inputs[0], node.outputs[view_node_state["image_from_socket"]])
                         break
-            if view_node_state["alpha"]:
+            if view_node_state.get("alpha"):
                 for node in tree.nodes:
                     if node.name == view_node_state["alpha"]:
                         tree.links.new(view_node.inputs[1], node.outputs[view_node_state["alpha_from_socket"]])
@@ -121,8 +162,9 @@ def view_settings(context):
         return
     for space in area.spaces:
         if space.type == "VIEW_3D":
-            # space.shading.type = "RENDERED"
             space.shading.use_compositor = "ALWAYS"
+            if context.scene.render.engine == "CYCLES":
+                space.shading.type = "RENDERED"
 
 
 def open_debug_update(self, context):
@@ -130,7 +172,6 @@ def open_debug_update(self, context):
     if self.open_debug:
         save_settings(context)
         view_settings(context)
-        bpy.ops.node.connect_to_aov()
         if _draw_handler is None:
             _draw_handler = bpy.types.SpaceView3D.draw_handler_add(monitor_resize_handler, (), "WINDOW", "POST_PIXEL")
     else:
@@ -146,9 +187,7 @@ def get_compositor_node(context):
     scene = context.scene
     if not addon_props.open_debug:
         return None
-    if not scene.use_nodes:
-        return None
-    cmp_tree = scene.node_tree
+    cmp_tree = get_compositor_tree(scene)
     if not cmp_tree:
         return None
     target_node = None

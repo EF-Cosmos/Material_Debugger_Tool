@@ -17,9 +17,9 @@ _draw_handler = None
 def get_supported_engines():
     """根据 Blender 版本返回支持的渲染引擎标识符集合"""
     if bpy.app.version >= (5, 0, 0):
-        return {"BLENDER_EEVEE", "CYCLES"}
+        return {"BLENDER_EEVEE"}
     else:
-        return {"BLENDER_EEVEE_NEXT", "CYCLES"}
+        return {"BLENDER_EEVEE_NEXT"}
 
 
 def get_compositor_tree(scene):
@@ -165,8 +165,6 @@ def view_settings(context):
     for space in area.spaces:
         if space.type == "VIEW_3D":
             space.shading.use_compositor = "ALWAYS"
-            if context.scene.render.engine == "CYCLES":
-                space.shading.type = "RENDERED"
 
 
 def open_debug_update(self, context):

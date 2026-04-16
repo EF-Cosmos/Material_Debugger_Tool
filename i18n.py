@@ -14,8 +14,7 @@ translations_dict = {
         ("*", "Pointer Mode"): "指针模式",
         ("*", "Pointer Position"): "指针位置",
         ("*", "Keymap Settings:"): "快捷键设置:",
-        ("*", "Only supported in EEVEE or Cycles"): "仅支持在 EEVEE 或 Cycles 中使用",
-        ("*", "Cycles mode: feedback may be slower, viewport must be in Rendered mode"): "Cycles 模式：反馈可能较慢，视口须处于渲染模式",
+        ("*", "Only supported in EEVEE"): "仅支持在 EEVEE 中使用",
         ("*", "Index Error:"): "索引错误:",
         # Operators & Tooltips
         ("*", "Connect to AOV"): "连接到AOV",

@@ -130,7 +130,9 @@ def recovery_settings(context):
     if props.compositor_use_nodes:
         ensure_compositor_tree(context.scene)
     elif not props.compositor_use_nodes:
-        if bpy.app.version < (5, 0, 0):
+        if bpy.app.version >= (5, 0, 0):
+            context.scene.compositing_node_group = None
+        else:
             context.scene.use_nodes = False
     # 恢复预览节点链接状态
     view_node_state = json.loads(props.view_node_link_socket)

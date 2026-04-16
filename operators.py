@@ -197,24 +197,14 @@ class NODE_OT_connect_to_aov(bpy.types.Operator):
             rl_node.location = (-100, 0)
 
         old_loc = (400, 0)
-        if view_node and bpy.app.version >= (5, 0, 0):
-            # Blender 5.0+ 删除旧 Viewer 并重建，确保自动激活
+        # 始终删除旧 Viewer 并重建，确保节点处于激活状态并触发合成器重新求值
+        if view_node:
             old_loc = (view_node.location.x, view_node.location.y)
             tree.nodes.remove(view_node)
             view_node = None
 
-        if not view_node:
-            # 如果没有预览器节点，创建一个
-            view_node = tree.nodes.new("CompositorNodeViewer")
-            view_node.location = old_loc
-
-        # Blender 5.0+ 显式激活 Viewer 节点
-        if bpy.app.version >= (5, 0, 0):
-            try:
-                with bpy.context.temp_override(node=view_node):
-                    bpy.ops.node.activate_viewer()
-            except Exception:
-                pass
+        view_node = tree.nodes.new("CompositorNodeViewer")
+        view_node.location = old_loc
         if not tool_node:
             # 创建工具节点组
             tool_node = tree.nodes.new(type="CompositorNodeGroup")
@@ -252,15 +242,17 @@ class NODE_OT_connect_to_aov(bpy.types.Operator):
         if not tool_node_val_socket or not tool_node_uv_socket or not tool_node_output_socket:
             self.report({"WARNING"}, translations("Asset error"))
             return
-        # 创建连接,判断原本是否已经连接,尽量降低合成器刷新
-        if not tool_node_val_socket.is_linked or tool_node_val_socket.links[0].from_socket != view_aov_socket:
-            tree.links.new(view_aov_socket, tool_node.inputs[0])
-        if not tool_node_uv_socket.is_linked or tool_node_uv_socket.links[0].from_socket != view_screenuv_socket:
-            tree.links.new(view_screenuv_socket, tool_node.inputs[1])
-        if not tool_node_output_socket.is_linked or tool_node_output_socket.links[0].to_node.inputs[0] != view_node.inputs[0]:
-            for link in list(tool_node_output_socket.links):
-                tree.links.remove(link)
-            tree.links.new(tool_node.outputs[0], view_node.inputs[0])
+        # 始终清除旧链接并重建，强制合成器重新求值
+        for link in list(tool_node.inputs[0].links):
+            tree.links.remove(link)
+        for link in list(tool_node.inputs[1].links):
+            tree.links.remove(link)
+        for link in list(tool_node.outputs[0].links):
+            tree.links.remove(link)
+
+        tree.links.new(view_aov_socket, tool_node.inputs[0])
+        tree.links.new(view_screenuv_socket, tool_node.inputs[1])
+        tree.links.new(tool_node.outputs[0], view_node.inputs[0])
         return
 
 
